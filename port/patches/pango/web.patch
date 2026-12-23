@@ -1,0 +1,83 @@
+--- a/meson.build
++++ b/meson.build
+@@ -551,8 +551,10 @@
+ pango_inc = include_directories('pango')
+ 
+ subdir('pango')
++if host_machine.system() != 'emscripten'
+ subdir('utils')
+ subdir('tools')
++endif
+ subdir('docs')
+ if get_option('build-testsuite')
+   subdir('tests')
+--- a/pango/pangofc-fontmap.c
++++ b/pango/pangofc-fontmap.c
+@@ -1022,6 +1022,17 @@
+   return NULL;
+ }
+ 
++/* Hands work to the fontconfig thread; without threads it is done right here. */
++static void
++fc_thread_push (GAsyncQueue *queue, ThreadData *td)
++{
++  g_async_queue_push (queue, td);
++#ifdef __EMSCRIPTEN__
++  g_async_queue_push (queue, thread_data_new (FC_END, NULL));
++  fc_thread_func (g_async_queue_ref (queue));
++#endif
++}
++
+ static PangoFcPatterns *
+ pango_fc_patterns_new (FcPattern *pat, PangoFcFontMap *fontmap)
+ {
+@@ -1042,7 +1053,7 @@
+   g_mutex_init (&pats->mutex);
+   g_cond_init (&pats->cond);
+ 
+-  g_async_queue_push (fontmap->priv->queue, thread_data_new (FC_MATCH, pats));
++  fc_thread_push (fontmap->priv->queue, thread_data_new (FC_MATCH, pats));
+ 
+   g_hash_table_insert (fontmap->priv->patterns_hash, pats->pattern, pats);
+ 
+@@ -1218,7 +1229,7 @@
+       before = PANGO_TRACE_CURRENT_TIME;
+ 
+       if (!pats->fontset)
+-        g_async_queue_push (pats->fontmap->priv->queue, thread_data_new (FC_SORT, pats));
++        fc_thread_push (pats->fontmap->priv->queue, thread_data_new (FC_SORT, pats));
+ 
+       g_mutex_lock (&pats->mutex);
+ 
+@@ -1521,18 +1532,17 @@
+ static void
+ start_fontconfig_thread (PangoFcFontMap *fcfontmap)
+ {
+-  GThread *thread;
+-
+   g_mutex_lock (&fc_init_mutex);
+ 
+-  thread = g_thread_new ("[pango] fontconfig", fc_thread_func, g_async_queue_ref (fcfontmap->priv->queue));
+-  g_thread_unref (thread);
++#ifndef __EMSCRIPTEN__
++  g_thread_unref (g_thread_new ("[pango] fontconfig", fc_thread_func, g_async_queue_ref (fcfontmap->priv->queue)));
++#endif
+ 
+   if (fc_initialized == DEFAULT_CONFIG_NOT_INITIALIZED)
+     {
+       fc_initialized = DEFAULT_CONFIG_INITIALIZING;
+ 
+-      g_async_queue_push (fcfontmap->priv->queue, thread_data_new (FC_INIT, NULL));
++      fc_thread_push (fcfontmap->priv->queue, thread_data_new (FC_INIT, NULL));
+     }
+ 
+   g_mutex_unlock (&fc_init_mutex);
+@@ -1626,7 +1636,7 @@
+   priv->n_families = -1;
+   priv->families = NULL;
+ 
+-  g_async_queue_push (fcfontmap->priv->queue, thread_data_new (FC_END, NULL));
++  fc_thread_push (fcfontmap->priv->queue, thread_data_new (FC_END, NULL));
+ 
+   g_async_queue_unref (priv->queue);
+   priv->queue = NULL;

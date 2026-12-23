@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Clock, in the style of Surf's icon -->
+  <defs>
+    <radialGradient id="g1" gradientUnits="userSpaceOnUse" cx="18" cy="22" r="122"><stop offset="0" stop-color="#8a8cf5"/><stop offset="1" stop-color="#2a2a9c"/></radialGradient>
+    <linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="34" y1="34" x2="99" y2="99"><stop offset="0" stop-color="#1f1f80" stop-opacity="1"/><stop offset="1" stop-color="#6466e0" stop-opacity="1"/></linearGradient>
+    <filter id="g3" color-interpolation-filters="sRGB" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.4"/><feOffset dx="-1" dy="1.5" result="o"/><feFlood flood-color="#080838" flood-opacity="0.25"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <linearGradient id="g4" gradientUnits="userSpaceOnUse" x1="14" y1="84" x2="99" y2="29"><stop offset="0" stop-color="#dcdcff" stop-opacity="0.25"/><stop offset="1" stop-color="#dcdcff" stop-opacity="0.95"/></linearGradient>
+    <radialGradient id="g5" gradientUnits="userSpaceOnUse" cx="50" cy="46" r="62"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c3c8fa"/></radialGradient>
+    <filter id="g6" color-interpolation-filters="sRGB" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.8"/><feOffset dx="-1.5" dy="2.5" result="o"/><feFlood flood-color="#080838" flood-opacity="0.45"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="g7" color-interpolation-filters="sRGB" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur in="SourceAlpha" stdDeviation="1.2"/><feOffset dx="-0.5" dy="1.2" result="o"/><feFlood flood-color="#080838" flood-opacity="0.3"/><feComposite in2="o" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="23.6" fill="url(#g1)"/>
+  <circle cx="64" cy="64" r="50" fill="url(#g2)" filter="url(#g3)"/>
+  <path d="M19.85 87.47A50 50 0 0 1 102.3 31.86A5.25 5.25 0 0 1 94.26 38.61L89.16 33.48L83.25 29.28L76.68 26.11L69.61 24.09L62.22 23.3L54.72 23.79L47.3 25.59L40.19 28.7L33.62 33.09L27.82 38.67L23.01 45.32L19.38 52.88L17.14 61.13L16.41 69.84L17.3 78.73L19.85 87.47z" fill="url(#g4)"/>
+  <circle cx="64" cy="64" r="38" fill="url(#g5)" filter="url(#g6)"/>
+  <path d="M64 31.500v5M64 91.500v5M31.500 64h5M91.500 64h5" stroke="#7f83cc" stroke-width="3.500" stroke-linecap="round"/>
+  <path d="M64 41v23l15 9.500" fill="none" stroke="#16233f" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" filter="url(#g7)"/><circle cx="64" cy="64" r="3.400" fill="#ff5d4f"/>
+</svg>

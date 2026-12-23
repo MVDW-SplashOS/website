@@ -1,0 +1,157 @@
+--- a/gdk/gdkconfig.h.meson
++++ b/gdk/gdkconfig.h.meson
+@@ -15,6 +15,7 @@
+ #mesondefine GDK_WINDOWING_MACOS
+ #mesondefine GDK_WINDOWING_WAYLAND
+ #mesondefine GDK_WINDOWING_WIN32
++#mesondefine GDK_WINDOWING_WEB
+ 
+ #mesondefine GDK_RENDERING_CAIRO
+ #mesondefine GDK_RENDERING_GL
+--- a/gdk/gdkdisplaymanager.c
++++ b/gdk/gdkdisplaymanager.c
+@@ -35,6 +35,10 @@
+ #include "x11/gdkprivate-x11.h"
+ #endif
+ 
++#ifdef GDK_WINDOWING_WEB
++GdkDisplay *_gdk_web_display_open (const char *name);
++#endif
++
+ #ifdef GDK_WINDOWING_BROADWAY
+ #include "broadway/gdkprivate-broadway.h"
+ #endif
+@@ -270,6 +274,9 @@
+ #ifdef GDK_WINDOWING_BROADWAY
+   { "broadway", _gdk_broadway_display_open },
+ #endif
++#ifdef GDK_WINDOWING_WEB
++  { "web", _gdk_web_display_open },
++#endif
+   /* NULL-terminating this array so we can use commas above */
+   { NULL, NULL }
+ };
+--- a/gdk/meson.build
++++ b/gdk/meson.build
+@@ -71,8 +71,6 @@
+   'gdktoplevel.c',
+   'gdkvulkancontext.c',
+   'loaders/gdkpng.c',
+-  'loaders/gdktiff.c',
+-  'loaders/gdkjpeg.c',
+ ])
+ 
+ gdk_public_headers = files([
+@@ -188,6 +186,7 @@
+ gdkconfig_cdata.set('GDK_WINDOWING_WIN32', win32_enabled)
+ gdkconfig_cdata.set('GDK_WINDOWING_BROADWAY', broadway_enabled)
+ gdkconfig_cdata.set('GDK_WINDOWING_MACOS', macos_enabled)
++gdkconfig_cdata.set('GDK_WINDOWING_WEB', web_enabled)
+ gdkconfig_cdata.set('GDK_RENDERING_CAIRO', true)
+ gdkconfig_cdata.set('GDK_RENDERING_GL', true)
+ gdkconfig_cdata.set('GDK_RENDERING_VULKAN', have_vulkan)
+@@ -246,6 +245,12 @@
+   endif
+ endif
+ 
++if web_enabled
++  gdk_sources += files('web/loaders-web.c')
++else
++  gdk_sources += files('loaders/gdktiff.c', 'loaders/gdkjpeg.c')
++endif
++
+ # add generated gdk sources
+ gdk_sources += [
+   gdkconfig,
+@@ -275,7 +280,7 @@
+ 
+ gdk_backends = []
+ gdk_backends_gen_headers = []  # non-public generated headers
+-foreach backend : ['broadway', 'wayland', 'win32', 'x11', 'macos']
++foreach backend : ['broadway', 'wayland', 'win32', 'x11', 'macos', 'web']
+   if get_variable('@0@_enabled'.format(backend))
+     subdir(backend)
+     gdk_deps += get_variable('gdk_@0@_deps'.format(backend))
+--- a/gtk/gtkmain.c
++++ b/gtk/gtkmain.c
+@@ -448,6 +448,9 @@
+   gpointer func;
+   gboolean result;
+ 
++#ifdef __EMSCRIPTEN__
++  return FALSE;   /* no dynamic linking */
++#endif
+   if (!module_to_check)
+     module = g_module_open (NULL, 0);
+   else
+--- a/gtk/meson.build
++++ b/gtk/meson.build
+@@ -1121,7 +1121,7 @@
+   link_with: [libgtk_css, libgdk, libgsk ],
+ )
+ 
+-libgtk = shared_library('gtk-4',
++libgtk = library('gtk-4',
+   c_args: gtk_cargs + common_cflags,
+   include_directories: [confinc, gdkinc, gskinc, gtkinc],
+   dependencies: gtk_deps + [libgtk_css_dep, libgdk_dep, libgsk_dep],
+@@ -1285,4 +1285,6 @@
+   link_args: common_ldflags,
+ )
+ 
+-subdir('compose')
++if host_machine.system() != 'emscripten'
++  subdir('compose')
++endif
+--- a/meson.build
++++ b/meson.build
+@@ -108,6 +108,7 @@
+ macos_enabled    = get_option('macos-backend')
+ win32_enabled    = get_option('win32-backend')
+ vulkan_enabled   = get_option('vulkan')
++web_enabled      = host_machine.system() == 'emscripten'
+ 
+ os_unix   = false
+ os_linux  = false
+@@ -415,8 +416,8 @@
+ pixbuf_dep        = dependency('gdk-pixbuf-2.0', version: gdk_pixbuf_req,
+                                default_options: ['png=enabled', 'jpeg=enabled', 'builtin_loaders=png,jpeg', 'man=false'])
+ png_dep           = dependency('libpng', 'png')
+-tiff_dep          = dependency('libtiff-4', 'tiff')
+-jpeg_dep          = dependency('libjpeg', 'jpeg')
++tiff_dep          = dependency('libtiff-4', 'tiff', required: not web_enabled)
++jpeg_dep          = dependency('libjpeg', 'jpeg', required: not web_enabled)
+ 
+ epoxy_dep         = dependency('epoxy', version: epoxy_req)
+ xkbdep            = dependency('xkbcommon', version: xkbcommon_req, required: wayland_enabled)
+@@ -818,11 +819,19 @@
+ subdir('gdk')
+ subdir('gsk')
+ subdir('gtk')
+-subdir('modules')
++if host_machine.system() != 'emscripten'
++  subdir('modules')
++else
++  print_backends = []
++  cdata.set_quoted('GTK_PRINT_BACKENDS', '')
++  media_backends = []
++endif
+ if get_option('build-demos')
+   subdir('demos')
+ endif
+-subdir('tools')
++if not web_enabled
++  subdir('tools')
++endif
+ if get_option('build-tests')
+   subdir('tests')
+ endif
+@@ -860,7 +869,7 @@
+ gtk_packages = [ 'gio-2.0 @0@'.format(glib_req) ]
+ 
+ enabled_backends = []
+-foreach backend: [ 'broadway', 'macos', 'wayland', 'win32', 'x11', ]
++foreach backend: [ 'broadway', 'macos', 'wayland', 'web', 'win32', 'x11', ]
+   if get_variable('@0@_enabled'.format(backend))
+     enabled_backends += backend
+   endif

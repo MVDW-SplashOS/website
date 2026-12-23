@@ -1,0 +1,76 @@
+# Builds the site from source, tests it in headless Chromium and keeps _site/
+# as an artifact. The libraries are cached: only a change to them takes long.
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      EMSDK_VERSION: 7.0.5
+      NAGA_VERSION: 31.0.1
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: website }
+      - uses: actions/checkout@v4
+        with: { repository: MVDW-SplashOS/SplashAdwaita, path: SplashAdwaita }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build cmake gettext sassc librsvg2-bin libglib2.0-dev-bin libglib2.0-bin libxml2-utils pkg-config
+          pip install --break-system-packages meson fonttools
+
+      - uses: actions/cache@v4
+        id: tools
+        with:
+          path: |
+            emsdk
+            ~/.cargo/bin/naga
+          key: tools-${{ env.EMSDK_VERSION }}-${{ env.NAGA_VERSION }}
+      - if: steps.tools.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git
+          ./emsdk/emsdk install $EMSDK_VERSION
+          ./emsdk/emsdk activate $EMSDK_VERSION
+          cargo install --locked naga-cli --version $NAGA_VERSION
+
+      - uses: actions/cache@v4
+        with:
+          path: website/_work
+          key: libraries-${{ hashFiles('website/versions', 'website/Makefile', 'website/port/**', 'SplashAdwaita/src/**') }}
+
+      - name: Build
+        working-directory: website
+        run: |
+          source ../emsdk/emsdk_env.sh
+          npm install --prefix port/webgpu
+          make fetch
+          # unpacked anew files must not look newer than what was built from them
+          find _work/stamp -type f -exec touch {} + 2>/dev/null || true
+          make J=$(nproc)
+
+      - name: Test
+        working-directory: website
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          mkdir pictures
+          node test/smoke.mjs pictures
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: pictures, path: website/pictures, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: site, path: website/_site }
+      - if: failure()
+        run: tail -n 40 website/_work/build/*.log || true

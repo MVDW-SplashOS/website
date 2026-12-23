@@ -1,0 +1,89 @@
+--- a/glib/gmain.c
++++ b/glib/gmain.c
+@@ -6589,6 +6589,9 @@
+ GMainContext *
+ g_get_worker_context (void)
+ {
++#ifdef __EMSCRIPTEN__
++  return g_main_context_default ();   /* no threads: the main loop does it */
++#endif
+   static gsize initialised;
+ 
+   if (g_once_init_enter (&initialised))
+--- a/glib/gthreadpool.c
++++ b/glib/gthreadpool.c
+@@ -624,6 +624,7 @@
+    * created immediately below and are running forever, so they will
+    * automatically inherit the scheduler settings from this very thread.
+    */
++#ifndef __EMSCRIPTEN__ /* no threads there: g_thread_pool_push() runs the task */
+   if (!exclusive && !spawn_thread_queue)
+     {
+       GThread *pool_spawner = NULL;
+@@ -633,8 +634,10 @@
+       pool_spawner = g_thread_try_new ("pool-spawner", g_thread_pool_spawn_thread, NULL, &local_error);
+       g_ignore_leak (pool_spawner);
+     }
++#endif
+   G_UNLOCK (init);
+ 
++#ifndef __EMSCRIPTEN__
+   if (retval->pool.exclusive && local_error == NULL)
+     {
+       g_async_queue_lock (retval->queue);
+@@ -649,6 +652,7 @@
+ 
+       g_async_queue_unlock (retval->queue);
+     }
++#endif
+ 
+   if (local_error != NULL)
+     {
+@@ -703,6 +707,11 @@
+ 
+   result = TRUE;
+ 
++#ifdef __EMSCRIPTEN__
++  pool->func (data, pool->user_data);
++  return result;
++#endif
++
+   g_async_queue_lock (real->queue);
+ 
+   if (g_async_queue_length_unlocked (real->queue) >= 0)
+--- a/meson.build
++++ b/meson.build
+@@ -2117,6 +2117,9 @@
+   glib_conf.set('THREADS_WIN32', 1)
+ else
+   thread_dep = dependency('threads')
++  if host_system == 'emscripten'
++    thread_dep = dependency('', required: false)
++  endif
+   threads_implementation = 'posix'
+   pthread_prefix = '''
+       #ifndef _GNU_SOURCE
+@@ -2137,7 +2140,7 @@
+   if cc.has_header_symbol('pthread.h', 'pthread_cond_timedwait_relative_np')
+     glib_conf.set('HAVE_PTHREAD_COND_TIMEDWAIT_RELATIVE_NP', 1)
+   endif
+-  if cc.has_header_symbol('pthread.h', 'pthread_getname_np', prefix : pthread_prefix)
++  if host_system != 'emscripten' and cc.has_header_symbol('pthread.h', 'pthread_getname_np', prefix : pthread_prefix)
+     glib_conf.set('HAVE_PTHREAD_GETNAME_NP', 1)
+   endif
+   if cc.has_header_symbol('pthread.h', 'pthread_getaffinity_np', prefix : pthread_prefix)
+@@ -2691,8 +2694,12 @@
+ subdir('gthread')
+ subdir('gmodule')
+ subdir('gio')
+-subdir('girepository')
+-subdir('fuzzing')
++if host_system != 'emscripten'
++  subdir('girepository')
++endif
++if host_system != 'emscripten'
++  subdir('fuzzing')
++endif
+ if get_option('tests')
+   subdir('tests')
+ endif

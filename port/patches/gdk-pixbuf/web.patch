@@ -1,0 +1,86 @@
+--- a/gdk-pixbuf/gdk-pixbuf-io.c
++++ b/gdk-pixbuf/gdk-pixbuf-io.c
+@@ -640,6 +640,9 @@
+ #ifdef INCLUDE_icns
+         load_one_builtin_module (icns);
+ #endif
++#ifdef INCLUDE_svg
++        load_one_builtin_module (svg);
++#endif
+ #ifdef INCLUDE_qtif
+         load_one_builtin_module (qtif);
+ #endif
+@@ -695,6 +698,7 @@
+ module (tga);
+ module (icns);
+ module (qtif);
++module (svg);
+ module (gdip_ico);
+ module (gdip_wmf);
+ module (gdip_emf);
+@@ -774,6 +778,9 @@
+ #ifdef INCLUDE_icns
+         try_module (icns,icns);
+ #endif
++#ifdef INCLUDE_svg
++        try_module (svg,svg);
++#endif
+ #ifdef INCLUDE_qtif
+         try_module (qtif,qtif);
+ #endif
+--- a/gdk-pixbuf/meson.build
++++ b/gdk-pixbuf/meson.build
+@@ -54,6 +54,10 @@
+     'sources': [ 'io-icns.c' ],
+     'enabled': enabled_loaders.contains('icns'),
+   },
++  'svg': {
++    'sources': [ 'io-svg.c' ],
++    'enabled': enabled_loaders.contains('svg'),
++  },
+   'qtif': {
+     'sources': [ 'io-qtif.c' ],
+     'enabled': enabled_loaders.contains('qtif'),
+@@ -333,6 +337,9 @@
+   [ 'gdk-pixbuf-query-loaders', [ 'queryloaders.c' ] ],
+ ]
+ 
++if host_machine.system() == 'emscripten'
++  gdkpixbuf_bin = []
++endif
+ foreach bin: gdkpixbuf_bin
+   bin_name = bin[0]
+   bin_source = bin.get(1, bin_name + '.c')
+--- a/meson.build
++++ b/meson.build
+@@ -237,6 +237,7 @@
+ endif
+ gdk_pixbuf_conf.set('USE_GMODULE', build_modules)
+ 
++fs = import('fs')
+ # Check which loaders should be built into gdk-pixbuf
+ builtin_loaders = get_option('builtin_loaders')
+ 
+@@ -275,6 +276,11 @@
+   endif
+ endif
+ 
++# io-svg.c comes with the website
++if fs.exists('gdk-pixbuf/io-svg.c')
++  enabled_loaders += 'svg'
++endif
++
+ gif_opt = get_option('gif')
+ if not gif_opt.disabled()
+   enabled_loaders += 'gif'
+@@ -394,7 +400,9 @@
+   if get_option('tests')
+     subdir('tests')
+   endif
+-  subdir('thumbnailer')
++  if host_machine.system() != 'emscripten'
++    subdir('thumbnailer')
++  endif
+ endif
+ 
+ # Documentation

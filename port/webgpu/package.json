@@ -1,0 +1,1 @@
+{ "private": true, "description": "Tools to translate GTK's shaders", "dependencies": { "@webgpu/glslang": "0.0.15" } }

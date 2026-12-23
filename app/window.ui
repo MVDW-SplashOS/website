@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The frame of the site. Only stock widgets and stock style classes of
+     libadwaita: the look comes from the library. main.c fills the lists. -->
+<interface>
+  <object class="AdwApplicationWindow" id="window">
+    <property name="maximized">1</property>
+    <property name="width-request">300</property>
+    <property name="height-request">200</property>
+    <child>
+      <object class="AdwBreakpoint">
+        <condition>max-width: 640sp</condition>
+        <setter object="switcher-bar" property="reveal">1</setter>
+        <setter object="header" property="title-widget">title</setter>
+      </object>
+    </child>
+    <property name="content">
+      <object class="AdwToolbarView">
+        <child type="top">
+          <object class="AdwHeaderBar" id="header">
+            <property name="title-widget">
+              <object class="AdwViewSwitcher">
+                <property name="stack">stack</property>
+                <property name="policy">wide</property>
+              </object>
+            </property>
+            <child type="start">
+              <object class="GtkButton" id="logo-button">
+                <style><class name="flat"/></style>
+                <property name="tooltip-text">SplashOS</property>
+                <property name="child">
+                  <object class="GtkImage">
+                    <property name="icon-name">splashos</property>
+                    <property name="pixel-size">24</property>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child type="end">
+              <object class="GtkToggleButton" id="dark-button">
+                <property name="icon-name">weather-clear-night-symbolic</property>
+                <property name="tooltip-text">Dark Style</property>
+              </object>
+            </child>
+          </object>
+        </child>
+        <property name="content">
+          <object class="AdwViewStack" id="stack">
+            <child>
+              <object class="AdwViewStackPage">
+                <property name="name">home</property>
+                <property name="icon-name">user-home-symbolic</property>
+                <property name="child">
+                  <object class="GtkScrolledWindow">
+                    <property name="hscrollbar-policy">never</property>
+                    <property name="child">
+                      <object class="GtkViewport"><property name="vscroll-policy">natural</property><property name="child">
+                      <object class="AdwClamp">
+                        <property name="maximum-size">1080</property>
+                        <property name="tightening-threshold">800</property>
+                        <property name="child">
+                          <object class="GtkBox" id="home">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">48</property>
+                            <property name="margin-top">48</property>
+                            <property name="margin-bottom">48</property>
+                            <property name="margin-start">18</property>
+                            <property name="margin-end">18</property>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">18</property>
+                                <child>
+                                  <object class="GtkImage">
+                                    <property name="icon-name">splashos</property>
+                                    <property name="pixel-size">128</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="name">
+                                    <style><class name="title-1"/></style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkLabel" id="summary">
+                                    <property name="wrap">1</property>
+                                    <property name="justify">center</property>
+                                    <style><class name="title-4"/><class name="dim-label"/></style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkBox">
+                                    <property name="halign">center</property>
+                                    <property name="margin-top">12</property>
+                                    <property name="spacing">12</property>
+                                    <child>
+                                      <object class="GtkButton" id="get-button">
+                                        <style><class name="pill"/><class name="suggested-action"/></style>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="GtkButton" id="apps-button">
+                                        <style><class name="pill"/></style>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">12</property>
+                                <child>
+                                  <object class="AdwCarousel" id="pictures">
+                                    <property name="spacing">36</property>
+                                    <property name="allow-scroll-wheel">0</property>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="AdwCarouselIndicatorDots">
+                                    <property name="carousel">pictures</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkBox">
+                                <property name="orientation">vertical</property>
+                                <property name="spacing">18</property>
+                                <child>
+                                  <object class="GtkLabel" id="features-title">
+                                    <style><class name="title-2"/></style>
+                                  </object>
+                                </child>
+                                <child>
+                                  <object class="GtkFlowBox" id="features">
+                                    <property name="selection-mode">none</property>
+                                    <property name="homogeneous">1</property>
+                                    <property name="min-children-per-line">1</property>
+                                    <property name="max-children-per-line">3</property>
+                                    <property name="row-spacing">12</property>
+                                    <property name="column-spacing">12</property>
+                                  </object>
+                                </child>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="AdwClamp">
+                                <property name="maximum-size">600</property>
+                                <property name="child">
+                                  <object class="AdwPreferencesGroup" id="try">
+                                    <child>
+                                      <object class="AdwSwitchRow" id="dark-row">
+                                        <property name="title">Dark Style</property>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="AdwSpinRow">
+                                        <property name="title">Things to Learn First</property>
+                                        <property name="adjustment">
+                                          <object class="GtkAdjustment">
+                                            <property name="upper">10</property>
+                                            <property name="step-increment">1</property>
+                                          </object>
+                                        </property>
+                                      </object>
+                                    </child>
+                                    <child>
+                                      <object class="AdwActionRow" id="renderer">
+                                        <property name="title">Drawn With</property>
+                                        <style><class name="property"/></style>
+                                      </object>
+                                    </child>
+                                  </object>
+                                </property>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                      </property></object>
+                    </property>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwViewStackPage">
+                <property name="name">apps</property>
+                <property name="icon-name">view-app-grid-symbolic</property>
+                <property name="child">
+                  <object class="GtkScrolledWindow">
+                    <property name="hscrollbar-policy">never</property>
+                    <property name="child">
+                      <object class="GtkViewport"><property name="vscroll-policy">natural</property><property name="child">
+                      <object class="AdwClamp">
+                        <property name="maximum-size">1080</property>
+                        <property name="tightening-threshold">800</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">12</property>
+                            <property name="margin-top">36</property>
+                            <property name="margin-bottom">48</property>
+                            <property name="margin-start">18</property>
+                            <property name="margin-end">18</property>
+                            <child>
+                              <object class="GtkLabel" id="apps-title">
+                                <property name="wrap">1</property>
+                                <property name="justify">center</property>
+                                <style><class name="title-1"/></style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkLabel" id="apps-text">
+                                <property name="wrap">1</property>
+                                <property name="justify">center</property>
+                                <property name="margin-bottom">24</property>
+                                <style><class name="dim-label"/></style>
+                              </object>
+                            </child>
+                            <child>
+                              <object class="GtkFlowBox" id="apps">
+                                <property name="selection-mode">none</property>
+                                <property name="homogeneous">1</property>
+                                <property name="min-children-per-line">1</property>
+                                <property name="max-children-per-line">3</property>
+                                <property name="row-spacing">12</property>
+                                <property name="column-spacing">12</property>
+                              </object>
+                            </child>
+                          </object>
+                        </property>
+                      </object>
+                      </property></object>
+                    </property>
+                  </object>
+                </property>
+              </object>
+            </child>
+            <child>
+              <object class="AdwViewStackPage">
+                <property name="name">get</property>
+                <property name="icon-name">folder-download-symbolic</property>
+                <property name="child">
+                  <object class="AdwStatusPage" id="get">
+                    <property name="icon-name">applications-engineering-symbolic</property>
+                    <property name="child">
+                      <object class="AdwClamp">
+                        <property name="maximum-size">600</property>
+                        <property name="child">
+                          <object class="GtkBox">
+                            <property name="orientation">vertical</property>
+                            <property name="spacing">24</property>
+                            <child><object class="AdwPreferencesGroup" id="build"/></child>
+                            <child><object class="AdwPreferencesGroup" id="follow"/></child>
+                          </object>
+                        </property>
+                      </object>
+                    </property>
+                  </object>
+                </property>
+              </object>
+            </child>
+          </object>
+        </property>
+        <child type="bottom">
+          <object class="AdwViewSwitcherBar" id="switcher-bar">
+            <property name="stack">stack</property>
+          </object>
+        </child>
+      </object>
+    </property>
+  </object>
+  <object class="AdwWindowTitle" id="title"/>
+</interface>

@@ -1,0 +1,15 @@
+--- a/meson.build
++++ b/meson.build
+@@ -794,7 +794,11 @@
+   cairoboilerplate_dep = dependency('', required: false)
+ endif
+ 
+-subdir('util')
++if host_machine.system() != 'emscripten'
++  subdir('util')
++else
++  subdir('util/cairo-gobject')
++endif
+ 
+ if not get_option('tests').disabled() and feature_conf.get('CAIRO_HAS_PNG_FUNCTIONS', 0) == 1
+   subdir('test')

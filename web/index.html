@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>@name@</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="description" content="@description@">
+<meta name="color-scheme" content="light dark">
+<meta property="og:title" content="@name@">
+<meta property="og:description" content="@description@">
+<meta property="og:type" content="website">
+<link rel="icon" href="favicon.png">
+<link rel="preload" href="site.wasm" as="fetch" type="application/wasm" crossorigin>
+<!-- Not the design of the site, that is libadwaita's: only where the app goes,
+     and the text below while it loads or when it cannot run. -->
+<style>
+  body { font: 1rem/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem }
+  #app { display: none; position: fixed; inset: 0; overflow: hidden; outline: none; touch-action: none; user-select: none; -webkit-user-select: none }
+  .app, .app body { overflow: hidden; overscroll-behavior: none }
+  .app #app { display: block }
+  .app main { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+</style>
+</head>
+<body>
+<main>
+@text@
+</main>
+<div id="app" tabindex="0" role="presentation"></div>
+<script type="module" src="main.mjs"></script>
+</body>
+</html>
