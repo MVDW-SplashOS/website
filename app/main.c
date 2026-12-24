@@ -9,12 +9,18 @@ void site_js_open (const char *uri);
 void site_js_page (const char *name, const char *title);
 void site_js_image (int id, const char *file);
 void site_js_ready (void);
+/* the Store: store/src/lib.rs */
+GtkWidget *site_store_new (const char *service);
+void site_store_show (const char *place);
 
 static AdwApplication *app;
 static GtkBuilder *builder;
 static GKeyFile *content;
 static GPtrArray *pictures;
 static gboolean web_gpu;
+static const char *service;     /* the server with the apps; "" without one */
+static gboolean store;          /* the Apps page is the Store */
+static gboolean leading;        /* the address says where to go */
 
 #define GET(name) (gtk_builder_get_object (builder, name))
 
@@ -227,13 +233,41 @@ add_link (const char *group, const char *name)
 }
 
 static void
+say_page (const char *name, const char *title)
+{
+  adw_window_title_set_title (ADW_WINDOW_TITLE (GET ("title")), title);
+  site_js_page (name, title);
+}
+
+/* Called by the Store, for the address */
+EMSCRIPTEN_KEEPALIVE void
+site_store_moved (const char *place, const char *title)
+{
+  g_autofree char *name = *place ? g_strconcat ("apps/", place, NULL) : g_strdup ("apps");
+  g_autofree char *apps = text ("titles", "apps");
+
+  if (g_str_equal (adw_view_stack_get_visible_child_name (ADW_VIEW_STACK (GET ("stack"))), "apps"))
+    say_page (name, *place ? title : apps);
+}
+
+static void
 page_changed (AdwViewStack *stack)
 {
   const char *name = adw_view_stack_get_visible_child_name (stack);
   g_autofree char *title = text ("titles", name);
 
-  adw_window_title_set_title (ADW_WINDOW_TITLE (GET ("title")), title);
-  site_js_page (name, title);
+  if (!g_str_equal (name, "apps") || !*service)
+    {
+      say_page (name, title);
+      return;
+    }
+  if (!store)                   /* not before somebody wants to see it */
+    {
+      store = TRUE;
+      adw_bin_set_child (ADW_BIN (GET ("store")), site_store_new (service));
+    }
+  if (!leading)
+    site_store_show (NULL);
 }
 
 /* The page of the address, also when the visitor goes back in the browser */
@@ -241,9 +275,15 @@ EMSCRIPTEN_KEEPALIVE void
 site_show (const char *name)
 {
   AdwViewStack *stack = ADW_VIEW_STACK (GET ("stack"));
+  g_auto(GStrv) parts = g_strsplit (name, "/", 2);
 
-  if (adw_view_stack_get_child_by_name (stack, name))
-    adw_view_stack_set_visible_child_name (stack, name);
+  if (!parts[0] || !adw_view_stack_get_child_by_name (stack, parts[0]))
+    return;
+  leading = TRUE;
+  adw_view_stack_set_visible_child_name (stack, parts[0]);
+  leading = FALSE;
+  if (store && g_str_equal (parts[0], "apps"))
+    site_store_show (parts[1] ? parts[1] : "");
 }
 
 static void
@@ -345,6 +385,7 @@ int
 main (int argc, char **argv)
 {
   web_gpu = argc > 1 && strcmp (argv[1], "webgpu") == 0;
+  service = argc > 2 ? g_strdup (argv[2]) : "";
 
   g_setenv ("GSK_RENDERER", web_gpu ? "ngl" : "cairo", TRUE);
   g_setenv ("GSETTINGS_BACKEND", "memory", TRUE);
@@ -355,6 +396,11 @@ main (int argc, char **argv)
   g_setenv ("GIO_USE_VFS", "local", TRUE);
   g_setenv ("DBUS_SESSION_BUS_ADDRESS", "disabled:", TRUE);
   g_setenv ("DBUS_SYSTEM_BUS_ADDRESS", "disabled:", TRUE);
+
+  /* No compositor blurs what is behind a window here: solid surfaces */
+  GSettings *desktop = g_settings_new ("com.splashos.desktop");
+  g_settings_set_boolean (desktop, "reduced-graphics", TRUE);
+  g_object_unref (desktop);
 
   app = ADW_APPLICATION (g_object_new (ADW_TYPE_APPLICATION, "application-id", "com.splashos.Website",
                                        "resource-base-path", "/com/splashos/Website",

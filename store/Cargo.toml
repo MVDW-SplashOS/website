@@ -1,0 +1,24 @@
+[package]
+name = "site-store"
+version = "0.1.0"
+description = "The Store on the website: the pages of the app, from SplashKit"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
+adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }
+glib = "0.20"
+splash-net = { git = "https://github.com/MVDW-SplashOS/SplashKit" }
+splash-store-ui = { git = "https://github.com/MVDW-SplashOS/SplashKit" }
+splash-ui = { git = "https://github.com/MVDW-SplashOS/SplashKit" }
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1

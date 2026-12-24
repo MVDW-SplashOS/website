@@ -128,26 +128,38 @@ OUT := $(CURDIR)/_site
 .DEFAULT_GOAL := site
 site: $(OUT)/site.wasm $(OUT)/shaders.json $(OUT)/index.html
 
+# The Store: the pages of the app, from SplashKit. CARGO_FLAGS="--config file" can
+# point to a working copy of it.
+CARGO_FLAGS ?=
+STORE := $(B)/store/wasm32-unknown-emscripten/release/libsite_store.a
+SPLASH_NET := $(B)/store/splash-net.js
+$(STORE): store/Cargo.toml store/Cargo.lock store/src/lib.rs $(S)/libadwaita
+	cd store && PKG_CONFIG_ALLOW_CROSS=1 cargo build --locked --release --target wasm32-unknown-emscripten --target-dir $(B)/store $(CARGO_FLAGS)
+	@touch $@
+# what splash-net needs of the page is in its crate
+$(SPLASH_NET): $(STORE) scripts/crate.py
+	cp "$$(cd store && cargo metadata --locked --format-version 1 $(CARGO_FLAGS) | ../scripts/crate.py splash-net)/web.js" $@
+
 $(APP)/res/site.gresource.xml: scripts/resources.sh app/window.ui content/site.ini $(wildcard app/icons/* app/apps/*)
 	scripts/resources.sh $(APP)/res
 $(APP)/resources.c: $(APP)/res/site.gresource.xml
 	glib-compile-resources --generate-source --sourcedir=$(APP)/res --target=$@ $<
 # the one font of the interface, all weights, without the scripts the site does not use
-$(APP)/fs/fonts/AdwaitaSans.ttf: versions app/fonts.conf
+$(APP)/fs/fonts/AdwaitaSans.ttf: Makefile versions app/fonts.conf
 	@mkdir -p $(@D) && cp app/fonts.conf $(@D)
 	$(PYFTSUBSET) $(SRC)/adwaita-fonts/sans/AdwaitaSans-Regular.ttf --output-file=$@ \
-	  --unicodes=U+0020-024F,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+25CF --layout-features=kern,liga,calt,ccmp,mark,mkmk,locl,tnum
+	  --unicodes=U+0020-024F,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+25CF,U+2605,U+2606 --layout-features=kern,liga,calt,ccmp,mark,mkmk,locl,tnum
 $(APP)/fs/schemas/gschemas.compiled: $(S)/libadwaita
 	@mkdir -p $(@D) && glib-compile-schemas --targetdir=$(@D) $(PREFIX)/share/glib-2.0/schemas
 
 # libadwaita as a whole, for its style sheets that nothing refers to; it has its own
 # copy of four functions of GtkBuilder, so multiple definitions are fine
-$(OUT)/site.wasm: app/main.c app/library.js port/gdk-web/library.js $(APP)/resources.c $(APP)/fs/fonts/AdwaitaSans.ttf $(APP)/fs/schemas/gschemas.compiled $(S)/libadwaita
+$(OUT)/site.wasm: $(STORE) $(SPLASH_NET) app/main.c app/library.js port/gdk-web/library.js $(APP)/resources.c $(APP)/fs/fonts/AdwaitaSans.ttf $(APP)/fs/schemas/gschemas.compiled $(S)/libadwaita
 	@mkdir -p $(OUT)
 	emcc $(CF) $(LINK) app/main.c $(APP)/resources.c $$(pkg-config --static --cflags --libs libadwaita-1 | sed 's/-Wl,--export-dynamic//g') -o $(OUT)/site.mjs \
 	  --js-library port/gdk-web/library.js --js-library app/library.js \
 	  --preload-file $(APP)/fs/fonts@/fonts --preload-file $(APP)/fs/schemas@/schemas \
-	  -Wl,--allow-multiple-definition -Wl,--whole-archive -ladwaita-1 -Wl,--no-whole-archive \
+	  -Wl,--allow-multiple-definition -Wl,--whole-archive -ladwaita-1 -Wl,--no-whole-archive $(STORE) --js-library $(SPLASH_NET) \
   -sMODULARIZE -sEXPORT_ES6 -sENVIRONMENT=web -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sALLOW_MEMORY_GROWTH -sINITIAL_MEMORY=64MB -sSTACK_SIZE=1MB \
 	  -sEMULATE_FUNCTION_POINTER_CASTS -sBINARYEN_EXTRA_PASSES=--pass-arg=max-func-params@20 \
 	  -sEXPORTED_FUNCTIONS=_main,_malloc,_free -sEXPORTED_RUNTIME_METHODS=callMain,HEAPU8,HEAP32,HEAPU32,UTF8ToString,stringToNewUTF8
@@ -156,7 +168,7 @@ $(OUT)/site.wasm: app/main.c app/library.js port/gdk-web/library.js $(APP)/resou
 $(OUT)/shaders.json: port/webgpu/shaders.mjs versions
 	@mkdir -p $(OUT)
 	NAGA=$(NAGA) node port/webgpu/shaders.mjs $(SRC)/gtk $@
-$(OUT)/index.html: web/index.html web/main.mjs content/site.ini scripts/page.py $(wildcard web/images/*) port/gdk-web/gdk-web.mjs port/webgpu/gl.mjs
+$(OUT)/index.html: web/index.html web/main.mjs web/settings.mjs content/site.ini scripts/page.py $(wildcard web/images/*) port/gdk-web/gdk-web.mjs port/webgpu/gl.mjs
 	@mkdir -p $(OUT)
-	cp -r web/main.mjs web/favicon.png web/images port/gdk-web/gdk-web.mjs port/webgpu/gl.mjs $(OUT)/
+	cp -r web/main.mjs web/settings.mjs web/favicon.png web/images port/gdk-web/gdk-web.mjs port/webgpu/gl.mjs $(OUT)/
 	scripts/page.py content/site.ini web/index.html > $@

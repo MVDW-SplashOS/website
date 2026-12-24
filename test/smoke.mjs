@@ -7,7 +7,24 @@ import { readFile, writeFile } from 'fs/promises';
 
 const site = new URL('../_site', import.meta.url).pathname, pictures = process.argv[2];
 const types = { html: 'text/html', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', webp: 'image/webp', png: 'image/png' };
+// what SplashCloud answers, for two apps
+const app = (id, name, more = '') => `<component type="desktop-application"><id>${id}</id><name>${name}</name><summary>To try it</summary><categories><category>Game</category></categories><bundle type="flatpak">app/${id}/x86_64/stable</bundle>${more}</component>`;
+const store = {
+  'index.xml': `<components>${app('org.example.One', 'One')}${app('org.example.Two', 'Two')}</components>`,
+  'app/org.example.One.xml': app('org.example.One', 'One', '<description><p>All about it.</p></description>'),
+  'front.json': JSON.stringify({ version: 1, today: 'org.example.One', popular: ['org.example.Two', 'org.example.One'] }),
+  'about/org.example.One': JSON.stringify({ download: 1e6, disk: 2e6, metadata: '[Context]\nshared=network;\n' }),
+  'reviews/org.example.One': '[]',
+};
+const asked = new Set();
 const server = createServer(async (q, r) => {
+  if (q.url.startsWith('/store/')) {
+    const what = q.url.slice(7);
+    asked.add(what);
+    // an icon that is not there is an error in the console, so any picture will do
+    if (what.startsWith('icon/')) { r.writeHead(200, { 'content-type': 'image/png' }); r.end(await readFile(site + '/favicon.png')); return; }
+    r.writeHead(store[what] ? 200 : 404); r.end(store[what]); return;
+  }
   const path = new URL(q.url, 'http://x').pathname.replace(/\/$/, '/index.html');
   try { const f = await readFile(site + path); r.writeHead(200, { 'content-type': types[path.split('.').pop()] ?? 'application/octet-stream' }); r.end(f); }
   catch { r.writeHead(404); r.end(); }
@@ -77,6 +94,27 @@ for (const mode of ['webgpu', 'cairo']) {
   await page.goBack();
   await page.waitForTimeout(500);
   check(!page.url().includes('#'), `${mode}: back`);
+
+  // the Store: straight to an app, and from there to a category and back
+  const at = `http://localhost:${server.address().port}`;
+  await page.goto('about:blank');
+  asked.clear();
+  await page.goto(`${at}/?service=${at}${mode === 'cairo' ? '&cairo' : ''}#apps/org.example.One`);
+  const titled = t => page.waitForFunction(t => document.title.startsWith(t), t, { timeout: 15000 }).then(() => true, () => false);
+  check(await titled('One –'), `${mode}: the address opens an app`);
+  await page.waitForTimeout(500);
+  check(['index.xml', 'app/org.example.One.xml', 'about/org.example.One', 'reviews/org.example.One'].every(x => asked.has(x)), `${mode}: asked for the app`);
+  // a tooltip that has been there is no trouble for the next layout
+  await page.mouse.move(1256, 24, { steps: 4 });
+  await page.waitForTimeout(1200);
+  await page.mouse.move(700, 600, { steps: 4 });
+  await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 1270, height: 890 });
+  await page.waitForTimeout(300);
+  await page.mouse.click(70, 309);
+  check(await titled('Play –') && page.url().endsWith('#apps/in/play'), `${mode}: a category`);
+  await page.goBack();
+  check(await titled('One –'), `${mode}: back to the app`);
   check(!problems.length, `${mode}: no warnings ${problems.join('\n')}`);
   await page.close();
 }

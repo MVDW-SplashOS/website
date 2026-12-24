@@ -3,6 +3,7 @@
 import createSite from './site.mjs';
 import { Gdk } from './gdk-web.mjs';
 import { GL } from './gl.mjs';
+import settings from './settings.mjs';
 
 const root = document.getElementById('app');
 const query = new URLSearchParams(location.search);
@@ -21,6 +22,10 @@ const [module, device, shaders] = await Promise.all([
 const page = () => location.hash.slice(1) || 'home';
 const gdk = module.gdk = new Gdk(module, root);
 globalThis.site = module;     // to look around in the console
+
+// The server with the apps (SplashCloud). Another one only for who works on the site.
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+const service = (local && query.get('service')) || settings.service;
 
 let started = false;
 
@@ -56,7 +61,7 @@ if (device) {
 
 document.documentElement.classList.add('app');
 try {
-  const code = module.callMain([device ? 'webgpu' : 'cairo']);
+  const code = module.callMain([device ? 'webgpu' : 'cairo', service]);
   if (code) throw new Error('The app stopped with ' + code);
   const dark = matchMedia('(prefers-color-scheme: dark)');
   dark.addEventListener('change', () => { module._site_dark(dark.matches); gdk.wake(); });

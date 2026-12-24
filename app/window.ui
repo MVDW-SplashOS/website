@@ -189,6 +189,7 @@
                 <property name="name">apps</property>
                 <property name="icon-name">view-app-grid-symbolic</property>
                 <property name="child">
+                  <object class="AdwBin" id="store"><property name="child">
                   <object class="GtkScrolledWindow">
                     <property name="hscrollbar-policy">never</property>
                     <property name="child">
@@ -235,6 +236,7 @@
                       </property></object>
                     </property>
                   </object>
+                  </property></object>
                 </property>
               </object>
             </child>

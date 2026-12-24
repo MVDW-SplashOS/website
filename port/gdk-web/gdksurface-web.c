@@ -18,6 +18,9 @@ place (GdkSurface *surface)
 {
   GdkWebSurface *self = GDK_WEB_SURFACE (surface);
 
+  /* a popup stays in the list of its parent for as long as somebody refers to it */
+  if (GDK_SURFACE_DESTROYED (surface))
+    return;
   self->root_x = surface->x;
   self->root_y = surface->y;
   if (surface->parent)
@@ -174,7 +177,6 @@ web_constructed (GObject *object)
   gdk_web_js_surface_new (self->id);
   surface->width = surface->height = 1;
 
-  g_object_ref (self);
   G_OBJECT_CLASS (gdk_web_surface_parent_class)->constructed (object);
 
   all = g_list_prepend (all, surface);
@@ -201,7 +203,6 @@ web_destroy_notify (GdkSurface *surface)
 {
   if (!GDK_SURFACE_DESTROYED (surface))
     _gdk_surface_destroy (surface, TRUE);
-  g_object_unref (surface);
 }
 
 static void
