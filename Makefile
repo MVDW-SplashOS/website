@@ -169,7 +169,7 @@ $(OUT)/site.wasm: $(STORE) $(SPLASH_NET) app/main.c app/library.js port/gdk-web/
 $(OUT)/shaders.json: port/webgpu/shaders.mjs versions
 	@mkdir -p $(OUT)
 	NAGA=$(NAGA) node port/webgpu/shaders.mjs $(SRC)/gtk $@
-$(OUT)/index.html: web/index.html web/main.mjs web/settings.mjs content/site.ini scripts/page.py $(wildcard web/images/*) port/gdk-web/gdk-web.mjs port/webgpu/gl.mjs
+$(OUT)/index.html: web/index.html web/main.mjs web/keyboard.mjs web/settings.mjs content/site.ini scripts/page.py $(wildcard web/images/*) port/gdk-web/gdk-web.mjs port/webgpu/gl.mjs
 	@mkdir -p $(OUT)
-	cp -r web/main.mjs web/settings.mjs web/favicon.png web/images port/gdk-web/gdk-web.mjs port/webgpu/gl.mjs $(OUT)/
+	cp -r web/main.mjs web/keyboard.mjs web/settings.mjs web/favicon.png web/images port/gdk-web/gdk-web.mjs port/webgpu/gl.mjs $(OUT)/
 	scripts/page.py content/site.ini web/index.html > $@

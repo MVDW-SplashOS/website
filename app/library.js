@@ -6,7 +6,9 @@ addToLibrary({
   site_js_page: (name, title) => Module.site.page(UTF8ToString(name), UTF8ToString(title)),
   site_js_image__deps: ['$UTF8ToString'],
   site_js_image: (id, file) => Module.site.image(id, UTF8ToString(file)),
-  // the account of this tab: gone when it is closed
+  // the account: gone with the tab, unless somebody wants to stay signed in
+  site_js_stay: (on) => Module.site.stay(!!on),
+  site_js_phone: () => Module.site.phone ? 1 : 0,
   site_js_keep__deps: ['$UTF8ToString'],
   site_js_keep: (text) => Module.site.keep(UTF8ToString(text)),
   site_js_kept__deps: ['$stringToNewUTF8'],

@@ -105,7 +105,8 @@ export class Gdk {
       this.wake();
     };
     root.addEventListener('pointerdown', e => {
-      root.focus({ preventScroll: true });
+      // a finger does not close the keyboard of a phone; that is for who opened it
+      if (e.pointerType !== 'touch' || !root.contains(document.activeElement)) root.focus({ preventScroll: true });
       root.setPointerCapture(e.pointerId);
       e.preventDefault();
       if (e.pointerType === 'touch') touch(0, e); else pointer(1, e, e.button + 1);

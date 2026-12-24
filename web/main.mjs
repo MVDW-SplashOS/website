@@ -3,6 +3,7 @@
 import createSite from './site.mjs';
 import { Gdk } from './gdk-web.mjs';
 import { GL } from './gl.mjs';
+import { Keyboard } from './keyboard.mjs';
 import settings from './settings.mjs';
 
 const root = document.getElementById('app');
@@ -27,7 +28,7 @@ globalThis.site = module;     // to look around in the console
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 const service = (local && query.get('service')) || settings.service;
 
-let started = false;
+let started = false, stays = 'account' in localStorage && !('account' in sessionStorage);
 
 module.site = {
   open(uri) { window.open(uri, '_blank', 'noopener'); },
@@ -46,8 +47,13 @@ module.site = {
     module._site_image(id, p, width, height);
     gdk.wake();
   },
-  keep(text) { if (text) sessionStorage.account = text; else delete sessionStorage.account; },
-  kept() { return sessionStorage.account ?? ''; },
+  phone: /Android|iPhone|iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent),   // an iPad says it is a Mac
+  stay(on) { stays = on; },
+  keep(text) {
+    delete sessionStorage.account; delete localStorage.account;
+    if (text) (stays ? localStorage : sessionStorage).account = text;
+  },
+  kept() { return sessionStorage.account ?? localStorage.account ?? ''; },
   // "Firefox on Windows", for the list of devices
   browser() {
     const is = all => all.find(([mark]) => navigator.userAgent.includes(mark))?.[1];
@@ -85,4 +91,5 @@ try {
   started = true;
   show();
   gdk.start();
+  new Keyboard(module, gdk, root);
 } catch (e) { fail(e); }

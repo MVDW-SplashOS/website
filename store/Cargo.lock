@@ -875,7 +875,7 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 [[package]]
 name = "splash-account"
 version = "0.1.0"
-source = "git+https://github.com/MVDW-SplashOS/SplashKit#8f44ff7795a158ad285e3f643507272127b86d3a"
+source = "git+https://github.com/MVDW-SplashOS/SplashKit#01b175c0051b2d3231594376385e42355bb7e60a"
 dependencies = [
  "argon2",
  "base64",
@@ -895,7 +895,7 @@ dependencies = [
 [[package]]
 name = "splash-net"
 version = "0.1.0"
-source = "git+https://github.com/MVDW-SplashOS/SplashKit#8f44ff7795a158ad285e3f643507272127b86d3a"
+source = "git+https://github.com/MVDW-SplashOS/SplashKit#01b175c0051b2d3231594376385e42355bb7e60a"
 dependencies = [
  "async-channel",
  "glib",
@@ -905,7 +905,7 @@ dependencies = [
 [[package]]
 name = "splash-store-ui"
 version = "0.1.0"
-source = "git+https://github.com/MVDW-SplashOS/SplashKit#8f44ff7795a158ad285e3f643507272127b86d3a"
+source = "git+https://github.com/MVDW-SplashOS/SplashKit#01b175c0051b2d3231594376385e42355bb7e60a"
 dependencies = [
  "glib",
  "gtk4",
@@ -919,7 +919,7 @@ dependencies = [
 [[package]]
 name = "splash-ui"
 version = "0.1.0"
-source = "git+https://github.com/MVDW-SplashOS/SplashKit#8f44ff7795a158ad285e3f643507272127b86d3a"
+source = "git+https://github.com/MVDW-SplashOS/SplashKit#01b175c0051b2d3231594376385e42355bb7e60a"
 dependencies = [
  "glib",
  "gtk4",

@@ -11,7 +11,8 @@ use splash_store_ui::catalog::{Addon, App, Catalog};
 use splash_store_ui::front;
 use splash_store_ui::grid::CATEGORIES;
 use splash_store_ui::shop::{About, Here, Later, News, Shelves, Shop, State};
-use splash_account::Session;
+use splash_account::sync::There;
+use splash_account::{ago, Device, Session};
 use splash_store_ui::video::{Play, Video};
 use std::cell::{Cell, RefCell};
 use std::ffi::{c_char, CStr, CString};
@@ -76,44 +77,125 @@ impl Web {
         self.say("On SplashOS this opens in the Store");
     }
 
+    fn name(&self, id: &str) -> String {
+        self.catalog.borrow().get(id).map_or(id.into(), |a| a.name.clone())
+    }
+
+    /// A question over the Store. `open` is offered where there may be a Store.
+    fn question(self: &Rc<Self>, id: &str, title: &str, text: &str) -> adw::AlertDialog {
+        let ask = adw::AlertDialog::new(Some(title), Some(text));
+        ask.add_response("cancel", "Cancel");
+        ask.set_close_response("cancel");
+        if !account::is_phone() {
+            ask.add_response("open", "Open in the Store");
+            let (me, id) = (self.clone(), id.to_string());
+            ask.connect_response(Some("open"), move |_, _| me.open(&id));
+        }
+        ask
+    }
+
+    /// Nobody is signed in: that first, and then on.
+    fn ask_who(self: &Rc<Self>, id: &str) {
+        let Some(over) = self.say.borrow().clone() else { return };
+        let ask = self.question(id, &format!("Get {}", self.name(id)), "Sign in with your SplashOS account, and choose the computer to install it on.");
+        ask.add_responses(&[("new", "Create Account"), ("in", "Sign In")]);
+        ask.set_response_appearance("in", adw::ResponseAppearance::Suggested);
+        let (me, id, o) = (self.clone(), id.to_string(), over.clone());
+        ask.connect_response(None, move |_, r| {
+            if r == "new" || r == "in" {
+                let (me2, id) = (me.clone(), id.clone());
+                account::account(&me.server).sign_in_over(&o, r == "new", move || me2.press(&id));
+            }
+        });
+        ask.present(Some(&over));
+    }
+
+    fn press(self: &Rc<Self>, id: &str) {
+        match account::session(&self.server) {
+            Some(s) => drop(glib::spawn_future_local(self.clone().send(s, id.into()))),
+            None => self.ask_who(id),
+        }
+    }
+
     /// Asks on which computer of the reader the app has to come.
     async fn send(self: Rc<Self>, session: Session, id: String) {
-        let name = self.catalog.borrow().get(&id).map_or(id.clone(), |a| a.name.clone());
-        let computers: Vec<_> = match session.shelves().await {
+        let name = self.name(&id);
+        let mut computers: Vec<_> = match session.shelves().await {
             Ok(all) => all.into_iter().filter(|s| !s.device.browser).collect(),
-            Err(e) => return self.say(&e.to_string()),
+            Err(e) => {
+                // signed out from elsewhere: the Account page has to know too
+                account::account(&self.server).refresh();
+                return self.say(&e.to_string());
+            }
         };
         let Some(over) = self.say.borrow().clone() else { return };
-        // nowhere to send it to
         if computers.is_empty() {
-            return self.open(&id);
+            let ask = self.question(&id, "No Computer Yet", "On your computer with SplashOS, open Settings, then Accounts, and sign in with the same account. After that you can choose it here.");
+            ask.set_response_label("cancel", "Close");
+            ask.present(Some(&over));
+            return;
         }
+        // the one that is on is most likely the one
+        computers.sort_by_key(|c| -c.device.seen);
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
-        let ask = adw::AlertDialog::new(Some(&format!("Get {name}")), Some("On which computer? It is installed when that computer is on, within a quarter of an hour."));
+        let ask = self.question(&id, &format!("Install {name}"), "On which computer? One that is off gets it when somebody logs in there.");
         for c in computers {
-            let there = c.apps.iter().any(|a| a.0 == id);
-            let row = adw::ActionRow::builder().title(&c.device.name).subtitle(if there { "Already installed" } else { "" }).use_markup(false).activatable(!there).sensitive(!there).build();
+            let there = c.has(&id);
+            let about = match &there {
+                There::Installed => "Installed".into(),
+                There::Waiting(_) => "Waiting to be installed".into(),
+                There::Failed => "Could not be installed. Try again?".into(),
+                There::No => ago(c.device.seen),
+            };
+            let free = matches!(there, There::No | There::Failed);
+            let row = adw::ActionRow::builder().title(&c.device.name).subtitle(about).use_markup(false).activatable(free).build();
             row.add_prefix(&gtk::Image::from_icon_name("computer-symbolic"));
+            match there {
+                There::Installed => row.add_suffix(&gtk::Image::from_icon_name("object-select-symbolic")),
+                There::Waiting(sent) => {
+                    let off = gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text("Do Not Install").valign(gtk::Align::Center).css_classes(["flat"]).build();
+                    let (me, session, name, ask, on) = (self.clone(), session.clone(), name.clone(), ask.downgrade(), c.device.name.clone());
+                    off.connect_clicked(move |_| {
+                        if let Some(d) = ask.upgrade() {
+                            d.close();
+                        }
+                        let (me, session, sent, name, on) = (me.clone(), session.clone(), sent.clone(), name.clone(), on.clone());
+                        glib::spawn_future_local(async move {
+                            match session.received(&sent).await {
+                                Ok(()) => me.say(&format!("{name} will not be installed on {on}")),
+                                Err(e) => me.say(&e.to_string()),
+                            }
+                        });
+                    });
+                    row.add_suffix(&off);
+                }
+                _ => row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic")),
+            }
             let (me, session, id, name, ask) = (self.clone(), session.clone(), id.clone(), name.clone(), ask.downgrade());
             row.connect_activated(move |_| {
                 if let Some(d) = ask.upgrade() {
                     d.close();
                 }
-                let (me, session, id, name, c) = (me.clone(), session.clone(), id.clone(), name.clone(), c.device.clone());
-                glib::spawn_future_local(async move {
-                    match session.send_app(&id, c.id, &account::browser()).await {
-                        Ok(()) => me.say(&format!("{name} was sent to {}", c.name)),
-                        Err(e) => me.say(&e.to_string()),
-                    }
-                });
+                glib::spawn_future_local(me.clone().install(session.clone(), id.clone(), name.clone(), c.device.clone()));
             });
             list.append(&row);
         }
         ask.set_extra_child(Some(&list));
-        ask.add_responses(&[("cancel", "Cancel"), ("open", "Open in the Store")]);
-        ask.set_close_response("cancel");
-        ask.connect_response(Some("open"), move |_, _| self.open(&id));
         ask.present(Some(&over));
+    }
+
+    /// Sends it, and says when it is there.
+    async fn install(self: Rc<Self>, session: Session, id: String, name: String, to: Device) {
+        if let Err(e) = session.send_app(&id, to.id, &account::browser()).await {
+            return self.say(&e.to_string());
+        }
+        self.say(&format!("Installing {name} on {}", to.name));
+        match session.arrives(&id, to.id, 30).await {
+            Ok(Some(true)) => self.say(&format!("{name} is installed on {}", to.name)),
+            Ok(Some(false)) => self.say(&format!("{name} could not be installed on {}", to.name)),
+            // it is off, or somebody changed their mind
+            _ => {}
+        }
     }
 }
 
@@ -135,10 +217,7 @@ impl Shop for Counter {
         State::Get
     }
     fn press(&self, id: &str) {
-        match account::session(&self.0.server) {
-            Some(s) => drop(glib::spawn_future_local(self.0.clone().send(s, id.into()))),
-            None => self.0.open(id),
-        }
+        self.0.press(id);
     }
     fn open(&self, id: &str) {
         self.0.open(id);

@@ -1,8 +1,10 @@
-//! The Account page: the rows of Settings. The session lasts as long as the tab.
+//! The Account page: the rows of Settings. The session lasts as long as the
+//! tab, or longer when somebody wants that.
 
 use adw::prelude::*;
 use glib::translate::*;
 use splash_account::{Account, Host, Me, Session};
+use std::cell::RefCell;
 use std::ffi::{c_char, CStr, CString};
 use std::rc::Rc;
 
@@ -11,6 +13,8 @@ extern "C" {
     fn site_js_keep(text: *const c_char);
     fn site_js_kept() -> *mut c_char;
     fn site_js_browser() -> *mut c_char;
+    fn site_js_phone() -> i32;
+    fn site_js_stay(on: i32);
 }
 
 struct Page {
@@ -28,7 +32,24 @@ pub fn browser() -> String {
     given(unsafe { site_js_browser() })
 }
 
-/// Who is signed in in this tab, at this server.
+/// A phone or a tablet: no SplashOS to open anything on.
+pub fn is_phone() -> bool {
+    unsafe { site_js_phone() != 0 }
+}
+
+thread_local! {
+    static ACCOUNT: RefCell<Option<Rc<Account>>> = const { RefCell::new(None) };
+}
+
+/// The one of this page: signing in in the Store is signing in everywhere.
+pub fn account(server: &str) -> Rc<Account> {
+    ACCOUNT.with_borrow_mut(|a| a.get_or_insert_with(|| {
+        splash_ui::style(splash_account::STYLE);
+        Account::new(Rc::new(Page { server: server.into() }))
+    }).clone())
+}
+
+/// Who is signed in in this browser, at this server.
 pub fn session(server: &str) -> Option<Session> {
     Session::from_text(&given(unsafe { site_js_kept() })).filter(|s| s.server == server)
 }
@@ -47,6 +68,13 @@ impl Host for Page {
         let text = CString::new(s.map(Session::to_text).unwrap_or_default()).unwrap_or_default();
         unsafe { site_js_keep(text.as_ptr()) }
     }
+    // a phone is somebody's own, a computer may be of a library
+    fn stays(&self) -> Option<bool> {
+        Some(is_phone())
+    }
+    fn stay(&self, on: bool) {
+        unsafe { site_js_stay(on.into()) }
+    }
 }
 
 /// # Safety
@@ -54,9 +82,8 @@ impl Host for Page {
 #[no_mangle]
 pub unsafe extern "C" fn site_account_new(server: *const c_char) -> *mut gtk::ffi::GtkWidget {
     gtk::init().expect("the site has started GTK");
-    splash_ui::style(splash_account::STYLE);
     let server = CStr::from_ptr(server).to_string_lossy().trim_end_matches('/').to_string();
-    let account = Account::new(Rc::new(Page { server }));
+    let account = account(&server);
     let page = adw::PreferencesPage::new();
     for g in [&account.who, &account.devices, &account.safety] {
         page.add(g);
@@ -64,7 +91,5 @@ pub unsafe extern "C" fn site_account_new(server: *const c_char) -> *mut gtk::ff
     account.refresh();
     let over = adw::ToastOverlay::new();
     over.set_child(Some(&page));
-    // the rows know it only weakly
-    over.connect_destroy(move |_| drop(account.clone()));
     over.upcast::<gtk::Widget>().to_glib_full()
 }

@@ -1,11 +1,11 @@
 // Opens _site/ in headless Chromium, with WebGPU and with Cairo, and checks
 // that the app starts without warnings, draws, and answers a click and "back".
-//   npm install playwright && npx playwright install chromium && node test/smoke.mjs [folder for pictures]
-import { chromium } from 'playwright';
+//   npm install playwright && npx playwright install chromium && node test/smoke.mjs [folder for pictures] [webgpu|cairo|phone]
+import { chromium, devices } from 'playwright';
 import { createServer } from 'http';
 import { readFile, writeFile } from 'fs/promises';
 
-const site = new URL('../_site', import.meta.url).pathname, pictures = process.argv[2];
+const site = new URL('../_site', import.meta.url).pathname, [pictures, only] = process.argv.slice(2);
 const types = { html: 'text/html', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', webp: 'image/webp', png: 'image/png' };
 // what SplashCloud answers, for two apps
 const app = (id, name, more = '') => `<component type="desktop-application"><id>${id}</id><name>${name}</name><summary>To try it</summary><categories><category>Game</category></categories><bundle type="flatpak">app/${id}/x86_64/stable</bundle>${more}</component>`;
@@ -25,6 +25,7 @@ const server = createServer(async (q, r) => {
     const json = (code, what) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(what)); };
     if (q.url === '/api/v1/account' && q.method === 'POST') { sent = body; const { email, name } = JSON.parse(body); json(201, { email, name, token: 'a'.repeat(64) }); }
     else if (q.url === '/api/v1/devices') json(200, [{ id: 1, name: 'This', kind: 'browser', seen: 0, this: true }]);
+    else if (q.url.startsWith('/api/v1/items')) json(200, { clock: 0, items: [] });
     else json(404, {});
     return;
   }
@@ -80,6 +81,7 @@ async function read() {
 let failed = false;
 const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); failed ||= !ok; };
 for (const mode of ['webgpu', 'cairo']) {
+  if (only && only !== mode) continue;
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), problems = [];
   page.on('console', m => { if (['error', 'warning'].includes(m.type()) && m.text().trim()) problems.push(m.text()); });
   page.on('pageerror', e => problems.push(e.stack));
@@ -153,6 +155,60 @@ for (const mode of ['webgpu', 'cairo']) {
   await page.waitForTimeout(500);
   check(!problems.length, `${mode}: no warnings ${problems.join('\n')}`);
   await page.close();
+}
+
+// A phone: Get asks who it is, its keyboard types, and it stays signed in.
+if (!only || only === 'phone') {
+  const phone = await browser.newContext({ ...devices['Pixel 7'] }), problems = [], at = `http://localhost:${server.address().port}`;
+  const open = async () => {
+    const page = await phone.newPage();
+    page.on('console', m => { if (['error', 'warning'].includes(m.type()) && m.text().trim()) problems.push(m.text()); });
+    page.on('pageerror', e => problems.push(e.stack));
+    await page.goto(`${at}/?cairo&service=${at}#apps/org.example.One`);
+    await page.waitForFunction(() => document.title.startsWith('One –'), null, { timeout: 60000 }).catch(() => {});
+    await page.waitForTimeout(1000);
+    return page;
+  };
+  let page = await open();
+  const cdp = await phone.newCDPSession(page), field = () => page.evaluate(() => document.activeElement.tagName === 'INPUT' && document.activeElement.type);
+  const tap = async (x, y) => { await page.touchscreen.tap(x, y); await page.waitForTimeout(1200); };
+  const picture = async name => { if (pictures) await page.screenshot({ path: `${pictures}/phone-${name}.png` }); };
+  // the way a keyboard on a screen does it: a word that grows, and is corrected
+  const type = async (...words) => {
+    for (const text of words) await cdp.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length });
+    await cdp.send('Input.insertText', { text: words.at(-1) });
+    await page.waitForTimeout(300);
+  };
+  sent = '';
+  await tap(175, 194);
+  await picture('get');
+  check(await field() === false, 'phone: no keyboard without an entry');
+  await tap(206, 479);
+  await picture('account');
+  check(await field() === 'text', 'phone: a keyboard for the address');
+  await type('a', 'amn@exam', 'ann@example.orgg');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await type('An', 'Ann');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(400);
+  check(await field() === 'password', 'phone: a keyboard for the password');
+  for (let i = 0; i < 2; i++) {
+    await type('a long password');
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+  }
+  const kept = await page.waitForFunction(() => localStorage.account, null, { timeout: 20000 }).then(h => h.jsonValue(), () => '{}');
+  check(JSON.parse(kept).email === 'ann@example.org' && JSON.parse(sent || '{}').name === 'Ann', 'phone: made an account from Get');
+  await page.waitForTimeout(800);
+  await picture('code');
+  await page.close();
+  page = await open();
+  await tap(175, 194);
+  await picture('again');
+  check(await page.evaluate(() => !!localStorage.account), 'phone: still signed in after coming back');
+  check(!problems.length, `phone: no warnings ${problems.join('\n')}`);
+  await phone.close();
 }
 await browser.close();
 server.close();

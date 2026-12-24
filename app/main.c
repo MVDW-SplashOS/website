@@ -325,6 +325,50 @@ dark_changed (GtkToggleButton *button)
                                       ? ADW_COLOR_SCHEME_FORCE_DARK : ADW_COLOR_SCHEME_FORCE_LIGHT);
 }
 
+/* For the keyboard of a phone (web/keyboard.mjs): the entry with the focus */
+static GtkWidget *
+typing_in (void)
+{
+  GtkWidget *focus = gtk_window_get_focus (GTK_WINDOW (GET ("window")));
+
+  return GTK_IS_TEXT (focus) && gtk_editable_get_editable (GTK_EDITABLE (focus)) && gtk_widget_is_sensitive (focus) ? focus : NULL;
+}
+
+EMSCRIPTEN_KEEPALIVE GtkWidget *
+site_typing_in (void)
+{
+  return typing_in ();
+}
+
+/* 0: nothing to type in, 1: text, 2: an email address, 3: a password */
+EMSCRIPTEN_KEEPALIVE int
+site_typing (void)
+{
+  GtkWidget *focus = typing_in ();
+
+  if (!focus)
+    return 0;
+  switch (gtk_text_get_input_purpose (GTK_TEXT (focus)))
+    {
+    case GTK_INPUT_PURPOSE_EMAIL:
+      return 2;
+    case GTK_INPUT_PURPOSE_PASSWORD:
+      return 3;
+    default:
+      return 1;
+    }
+}
+
+/* The keyboard took a part of the screen */
+EMSCRIPTEN_KEEPALIVE void
+site_typing_show (void)
+{
+  GtkWidget *focus = typing_in (), *viewport = focus ? gtk_widget_get_ancestor (focus, GTK_TYPE_VIEWPORT) : NULL;
+
+  if (viewport)
+    gtk_viewport_scroll_to (GTK_VIEWPORT (viewport), focus, NULL);
+}
+
 static void
 first_frame (GdkFrameClock *clock)
 {
