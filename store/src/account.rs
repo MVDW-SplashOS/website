@@ -23,16 +23,25 @@ fn given(p: *mut c_char) -> String {
     s.to_string()
 }
 
+/// What this browser is called.
+pub fn browser() -> String {
+    given(unsafe { site_js_browser() })
+}
+
+/// Who is signed in in this tab, at this server.
+pub fn session(server: &str) -> Option<Session> {
+    Session::from_text(&given(unsafe { site_js_kept() })).filter(|s| s.server == server)
+}
+
 impl Host for Page {
     fn server(&self) -> String {
         self.server.clone()
     }
     fn me(&self) -> Me {
-        Me { name: given(unsafe { site_js_browser() }), browser: true }
+        Me { name: browser(), browser: true }
     }
     fn load(&self) -> Option<Session> {
-        // not with a server it is not from
-        Session::from_text(&given(unsafe { site_js_kept() })).filter(|s| s.server == self.server)
+        session(&self.server)
     }
     fn save(&self, s: Option<&Session>) {
         let text = CString::new(s.map(Session::to_text).unwrap_or_default()).unwrap_or_default();

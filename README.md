@@ -51,7 +51,7 @@ the query only counts on localhost.
 - **`store`** is Rust: the pages of the Store app and the account, from SplashKit,
   linked into the same WebAssembly. The app asks flatpak what there is, the site
   asks SplashCloud. Passwords and keys stay in the page; a tab forgets who signed
-  in when it closes.
+  in when it closes. "Get" sends an app to a computer of who is signed in.
 - **`port/gdk-web`** is a GDK backend, as there are for Wayland and X11. Every
   surface (the window, a popover, a tooltip) is a `<canvas>`; the page passes on
   input and runs GLib's main loop a few milliseconds at a time.

@@ -11,6 +11,7 @@ use splash_store_ui::catalog::{Addon, App, Catalog};
 use splash_store_ui::front;
 use splash_store_ui::grid::CATEGORIES;
 use splash_store_ui::shop::{About, Here, Later, News, Shelves, Shop, State};
+use splash_account::Session;
 use splash_store_ui::video::{Play, Video};
 use std::cell::{Cell, RefCell};
 use std::ffi::{c_char, CStr, CString};
@@ -24,7 +25,8 @@ extern "C" {
 
 struct Web {
     shelves: Shelves,
-    /// https://…/store
+    server: String,
+    /// the server's /store
     base: String,
     asking: Cell<bool>,
     say: RefCell<Option<adw::ToastOverlay>>,
@@ -58,6 +60,63 @@ impl Web {
     }
 }
 
+impl Web {
+    fn say(&self, text: &str) {
+        let toast = adw::Toast::builder().title(text).use_markup(false).build();
+        if let Some(last) = self.said.replace(Some(toast.clone())) {
+            last.dismiss();
+        }
+        if let Some(t) = &*self.say.borrow() {
+            t.add_toast(toast);
+        }
+    }
+
+    fn open(&self, id: &str) {
+        splash_net::open(&format!("appstream:{id}"), None);
+        self.say("On SplashOS this opens in the Store");
+    }
+
+    /// Asks on which computer of the reader the app has to come.
+    async fn send(self: Rc<Self>, session: Session, id: String) {
+        let name = self.catalog.borrow().get(&id).map_or(id.clone(), |a| a.name.clone());
+        let computers: Vec<_> = match session.shelves().await {
+            Ok(all) => all.into_iter().filter(|s| !s.device.browser).collect(),
+            Err(e) => return self.say(&e.to_string()),
+        };
+        let Some(over) = self.say.borrow().clone() else { return };
+        // nowhere to send it to
+        if computers.is_empty() {
+            return self.open(&id);
+        }
+        let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
+        let ask = adw::AlertDialog::new(Some(&format!("Get {name}")), Some("On which computer? It is installed when that computer is on, within a quarter of an hour."));
+        for c in computers {
+            let there = c.apps.iter().any(|a| a.0 == id);
+            let row = adw::ActionRow::builder().title(&c.device.name).subtitle(if there { "Already installed" } else { "" }).use_markup(false).activatable(!there).sensitive(!there).build();
+            row.add_prefix(&gtk::Image::from_icon_name("computer-symbolic"));
+            let (me, session, id, name, ask) = (self.clone(), session.clone(), id.clone(), name.clone(), ask.downgrade());
+            row.connect_activated(move |_| {
+                if let Some(d) = ask.upgrade() {
+                    d.close();
+                }
+                let (me, session, id, name, c) = (me.clone(), session.clone(), id.clone(), name.clone(), c.device.clone());
+                glib::spawn_future_local(async move {
+                    match session.send_app(&id, c.id, &account::browser()).await {
+                        Ok(()) => me.say(&format!("{name} was sent to {}", c.name)),
+                        Err(e) => me.say(&e.to_string()),
+                    }
+                });
+            });
+            list.append(&row);
+        }
+        ask.set_extra_child(Some(&list));
+        ask.add_responses(&[("cancel", "Cancel"), ("open", "Open in the Store")]);
+        ask.set_close_response("cancel");
+        ask.connect_response(Some("open"), move |_, _| self.open(&id));
+        ask.present(Some(&over));
+    }
+}
+
 impl std::ops::Deref for Web {
     type Target = Shelves;
     fn deref(&self) -> &Shelves {
@@ -76,17 +135,13 @@ impl Shop for Counter {
         State::Get
     }
     fn press(&self, id: &str) {
-        self.open(id);
+        match account::session(&self.0.server) {
+            Some(s) => drop(glib::spawn_future_local(self.0.clone().send(s, id.into()))),
+            None => self.0.open(id),
+        }
     }
     fn open(&self, id: &str) {
-        splash_net::open(&format!("appstream:{id}"), None);
-        let toast = adw::Toast::new("On SplashOS this opens in the Store");
-        if let Some(last) = self.0.said.replace(Some(toast.clone())) {
-            last.dismiss();
-        }
-        if let Some(t) = &*self.0.say.borrow() {
-            t.add_toast(toast);
-        }
+        self.0.open(id);
     }
     fn again(&self) {
         glib::spawn_future_local(self.0.clone().load());
@@ -179,7 +234,7 @@ pub unsafe extern "C" fn site_store_new(base: *const c_char) -> *mut gtk::ffi::G
     let base = CStr::from_ptr(base).to_string_lossy().trim_end_matches('/').to_string();
     splash_ui::style(splash_store_ui::STYLE);
 
-    let web = Rc::new(Web { shelves: Shelves::new(vec!["en".into()]), base: format!("{base}/store"), asking: Cell::new(false), say: RefCell::default(), said: RefCell::default() });
+    let web = Rc::new(Web { shelves: Shelves::new(vec!["en".into()]), base: format!("{base}/store"), server: base, asking: Cell::new(false), say: RefCell::default(), said: RefCell::default() });
     let shop: Rc<dyn Shop> = Rc::new(Counter(web.clone()));
     let browse = Browse::new(&shop, Around { own: Vec::new(), heading: "", page: Box::new(|_, _| adw::Bin::new().upcast()), menu: None });
     web.say.replace(Some(browse.toasts.clone()));
