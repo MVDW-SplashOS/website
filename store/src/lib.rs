@@ -2,6 +2,8 @@
 //! app/main.c puts it in the site. An address after "apps/" is the id of an
 //! app, "search", or a category: "in/games".
 
+mod account;
+
 use adw::prelude::*;
 use glib::translate::*;
 use splash_store_ui::browse::{Around, Browse, Place};

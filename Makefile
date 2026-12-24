@@ -131,14 +131,15 @@ site: $(OUT)/site.wasm $(OUT)/shaders.json $(OUT)/index.html
 # The Store: the pages of the app, from SplashKit. CARGO_FLAGS="--config file" can
 # point to a working copy of it.
 CARGO_FLAGS ?=
+LOCKED ?= --locked
 STORE := $(B)/store/wasm32-unknown-emscripten/release/libsite_store.a
 SPLASH_NET := $(B)/store/splash-net.js
-$(STORE): store/Cargo.toml store/Cargo.lock store/src/lib.rs $(S)/libadwaita
-	cd store && PKG_CONFIG_ALLOW_CROSS=1 cargo build --locked --release --target wasm32-unknown-emscripten --target-dir $(B)/store $(CARGO_FLAGS)
+$(STORE): store/Cargo.toml store/Cargo.lock $(wildcard store/src/*.rs) $(S)/libadwaita
+	cd store && PKG_CONFIG_ALLOW_CROSS=1 cargo build $(LOCKED) --release --target wasm32-unknown-emscripten --target-dir $(B)/store $(CARGO_FLAGS)
 	@touch $@
 # what splash-net needs of the page is in its crate
 $(SPLASH_NET): $(STORE) scripts/crate.py
-	cp "$$(cd store && cargo metadata --locked --format-version 1 $(CARGO_FLAGS) | ../scripts/crate.py splash-net)/web.js" $@
+	cp "$$(cd store && cargo metadata $(LOCKED) --format-version 1 $(CARGO_FLAGS) | ../scripts/crate.py splash-net)/web.js" $@
 
 $(APP)/res/site.gresource.xml: scripts/resources.sh app/window.ui content/site.ini $(wildcard app/icons/* app/apps/*)
 	scripts/resources.sh $(APP)/res

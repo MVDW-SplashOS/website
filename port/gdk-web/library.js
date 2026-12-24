@@ -8,6 +8,8 @@ addToLibrary({
   gdk_web_js_put_image: (id, data, w, h, stride) => Module.gdk.putImage(id, data, w, h, stride),
   gdk_web_js_cursor__deps: ['$UTF8ToString'],
   gdk_web_js_cursor: (name) => Module.gdk.cursor(UTF8ToString(name)),
+  gdk_web_js_copy__deps: ['$UTF8ToString'],
+  gdk_web_js_copy: (text) => Module.gdk.copy(UTF8ToString(text)),
   gdk_web_js_request_frame: () => Module.gdk.requestFrame(),
   gdk_web_js_setting__deps: ['$UTF8ToString'],
   gdk_web_js_setting: (name) => Module.gdk.setting(UTF8ToString(name)),

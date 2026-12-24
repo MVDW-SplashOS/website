@@ -1,5 +1,6 @@
 #include "config.h"
 #include "gdkprivate-web.h"
+#include "gdkclipboard.h"
 
 #include "gdkkeysprivate.h"
 #include "gdkeventsprivate.h"
@@ -248,6 +249,7 @@ _gdk_web_display_open (const char *name)
   g_source_set_priority (gdk_web_display->event_source, GDK_PRIORITY_EVENTS);
   g_source_attach (gdk_web_display->event_source, NULL);
 
+  g_signal_connect (gdk_display_get_clipboard (GDK_DISPLAY (gdk_web_display)), "changed", G_CALLBACK (gdk_web_clipboard_changed), NULL);
   g_signal_emit_by_name (gdk_web_display, "opened");
   return GDK_DISPLAY (gdk_web_display);
 }

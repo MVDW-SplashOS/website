@@ -264,6 +264,14 @@
                 </property>
               </object>
             </child>
+            <child>
+              <object class="AdwViewStackPage">
+                <property name="name">account</property>
+                <property name="icon-name">avatar-default-symbolic</property>
+                <property name="visible">0</property>
+                <property name="child"><object class="AdwBin" id="account"/></property>
+              </object>
+            </child>
           </object>
         </property>
         <child type="bottom">

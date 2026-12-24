@@ -1,7 +1,7 @@
 [package]
 name = "site-store"
 version = "0.1.0"
-description = "The Store on the website: the pages of the app, from SplashKit"
+description = "The Store and the account on the website: the pages of SplashOS, from SplashKit"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
@@ -13,6 +13,7 @@ crate-type = ["staticlib"]
 gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
 adw = { package = "libadwaita", version = "0.7", features = ["v1_5"] }
 glib = "0.20"
+splash-account = { git = "https://github.com/MVDW-SplashOS/SplashKit" }
 splash-net = { git = "https://github.com/MVDW-SplashOS/SplashKit" }
 splash-store-ui = { git = "https://github.com/MVDW-SplashOS/SplashKit" }
 splash-ui = { git = "https://github.com/MVDW-SplashOS/SplashKit" }

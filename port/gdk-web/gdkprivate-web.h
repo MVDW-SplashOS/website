@@ -101,6 +101,8 @@ void gdk_web_js_surface_place   (int id, int x, int y, int width, int height, do
 void gdk_web_js_surface_show    (int id, int visible, int z);
 void gdk_web_js_put_image       (int id, const guchar *data, int width, int height, int stride);
 void gdk_web_js_cursor          (const char *css);
+void gdk_web_js_copy            (const char *text);
+void gdk_web_clipboard_changed (GdkClipboard *clipboard);
 void gdk_web_js_request_frame   (void);
 int  gdk_web_js_setting         (const char *name);
 void gdk_web_js_gl_current      (int id);

@@ -46,6 +46,15 @@ module.site = {
     module._site_image(id, p, width, height);
     gdk.wake();
   },
+  keep(text) { if (text) sessionStorage.account = text; else delete sessionStorage.account; },
+  kept() { return sessionStorage.account ?? ''; },
+  // "Firefox on Windows", for the list of devices
+  browser() {
+    const is = all => all.find(([mark]) => navigator.userAgent.includes(mark))?.[1];
+    const name = is([['Edg/', 'Edge'], ['OPR/', 'Opera'], ['Firefox/', 'Firefox'], ['Chrome/', 'Chrome'], ['Safari/', 'Safari']]) ?? 'Browser';
+    const on = is([['Android', 'Android'], ['iPhone', 'iPhone'], ['iPad', 'iPad'], ['Windows', 'Windows'], ['Mac OS', 'macOS'], ['Linux', 'Linux']]);
+    return on ? `${name} on ${on}` : name;
+  },
   ready() { document.documentElement.dataset.ready = device ? 'webgpu' : 'cairo'; },
 };
 

@@ -13,7 +13,8 @@ desktop, the apps and this site alike.
 | Text, apps, links, features | `content/site.ini` |
 | Layout | `app/window.ui` (GtkBuilder), `app/main.c` |
 | The Apps page | the Store in [SplashKit](https://github.com/MVDW-SplashOS/SplashKit), then `cargo update` in `store/`; what differs on the site is in `store/src/lib.rs` |
-| Its server | `web/settings.mjs`; without one the page lists the apps in `site.ini` |
+| The Account page | `splash-account` in SplashKit, `store/src/account.rs` |
+| The server of both | `web/settings.mjs`; without one the page lists the apps in `site.ini` |
 | Look | SplashAdwaita, not here |
 | Pictures and icons | `web/images`, `app/apps`, `app/icons` |
 | Versions of GTK and the other libraries | `versions`, then `make fetch` |
@@ -41,14 +42,16 @@ python3 -m http.server -d _site
 `_site/` is plain files for any web server. `test/smoke.mjs` opens it in headless
 Chromium. A push to `main` builds and tests it, and keeps it as an artifact.
 
-To see the Store, run [SplashCloud](https://github.com/MVDW-SplashOS/SplashCloud)
+To see the Store and the Account page, run [SplashCloud](https://github.com/MVDW-SplashOS/SplashCloud)
 and open `http://localhost:8000/?service=http://localhost:8080`. The address in
 the query only counts on localhost.
 
 ## How it works
 
-- **`store`** is Rust: the pages of the Store app, from SplashKit, linked into the
-  same WebAssembly. The app asks flatpak what there is, the site asks SplashCloud.
+- **`store`** is Rust: the pages of the Store app and the account, from SplashKit,
+  linked into the same WebAssembly. The app asks flatpak what there is, the site
+  asks SplashCloud. Passwords and keys stay in the page; a tab forgets who signed
+  in when it closes.
 - **`port/gdk-web`** is a GDK backend, as there are for Wayland and X11. Every
   surface (the window, a popover, a tooltip) is a `<canvas>`; the page passes on
   input and runs GLib's main loop a few milliseconds at a time.
@@ -62,7 +65,8 @@ the query only counts on localhost.
 - **Without JavaScript or WebAssembly**, and for search engines and screen
   readers, `index.html` has the same text, made from `content/site.ini`.
 
-What does not work: selecting text, finding text in the page, drag and drop.
+The clipboard is the browser's, for text. What does not work: selecting the text
+of the page, finding text in it, drag and drop.
 
 ## License
 

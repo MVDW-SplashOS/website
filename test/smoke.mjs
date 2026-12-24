@@ -17,7 +17,17 @@ const store = {
   'reviews/org.example.One': '[]',
 };
 const asked = new Set();
+let sent = '';     // the new account
 const server = createServer(async (q, r) => {
+  if (q.url.startsWith('/api/v1/')) {
+    let body = '';
+    for await (const part of q) body += part;
+    const json = (code, what) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(what)); };
+    if (q.url === '/api/v1/account' && q.method === 'POST') { sent = body; const { email, name } = JSON.parse(body); json(201, { email, name, token: 'a'.repeat(64) }); }
+    else if (q.url === '/api/v1/devices') json(200, [{ id: 1, name: 'This', kind: 'browser', seen: 0, this: true }]);
+    else json(404, {});
+    return;
+  }
   if (q.url.startsWith('/store/')) {
     const what = q.url.slice(7);
     asked.add(what);
@@ -70,7 +80,7 @@ async function read() {
 let failed = false;
 const check = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); failed ||= !ok; };
 for (const mode of ['webgpu', 'cairo']) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }), problems = [];
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] }), problems = [];
   page.on('console', m => { if (['error', 'warning'].includes(m.type()) && m.text().trim()) problems.push(m.text()); });
   page.on('pageerror', e => problems.push(e.stack));
   if (mode === 'webgpu') await page.addInitScript(readable);
@@ -115,6 +125,32 @@ for (const mode of ['webgpu', 'cairo']) {
   check(await titled('Play –') && page.url().endsWith('#apps/in/play'), `${mode}: a category`);
   await page.goBack();
   check(await titled('One –'), `${mode}: back to the app`);
+
+  // a new account: the server gets no password, and the tab keeps who it is
+  sent = '';
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.evaluate(() => { location.hash = '#account'; });
+  check(await titled('Account –'), `${mode}: the account`);
+  await page.waitForTimeout(500);
+  await page.mouse.click(835, 172);
+  await page.waitForTimeout(700);
+  await page.evaluate(() => navigator.clipboard.writeText('ann@example.org'));
+  await page.keyboard.press('Control+V');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Control+A');
+  await page.evaluate(() => navigator.clipboard.writeText('other'));
+  await page.keyboard.press('Control+C');
+  await page.waitForTimeout(200);
+  check(await page.evaluate(() => navigator.clipboard.readText()) === 'ann@example.org', `${mode}: copy and paste`);
+  await page.keyboard.press('End');
+  for (const text of ['', 'Ann', 'a long password', 'a long password']) {
+    await page.keyboard.type(text);
+    await page.keyboard.press('Enter');
+  }
+  const kept = await page.waitForFunction(() => sessionStorage.account, null, { timeout: 20000 }).then(h => h.jsonValue(), () => '{}');
+  check(JSON.parse(kept).email === 'ann@example.org' && sent.includes('"recovery_key"'), `${mode}: made an account`);
+  check(sent && !sent.includes('a long password') && !sent.includes(JSON.parse(kept).key), `${mode}: without telling the password or the key`);
+  await page.waitForTimeout(500);
   check(!problems.length, `${mode}: no warnings ${problems.join('\n')}`);
   await page.close();
 }

@@ -1,6 +1,7 @@
 /* What the page calls: input, size, frames and the main loop. */
 #include "config.h"
 #include "gdkprivate-web.h"
+#include "gdkclipboard.h"
 
 #include "gdkcursor.h"
 #include "gdkkeysyms.h"
@@ -446,6 +447,36 @@ gdk_web_key (int press, const char *key, int keypad, int state, guint32 time)
                            time, keyval, state, FALSE, &translated, &translated, NULL));
   return TRUE;
 }
+
+/* {{{ Clipboard: the text of the page's, at the moment of a paste, and ours goes there */
+
+static gboolean pasting;
+
+static void
+copied (GObject *clipboard, GAsyncResult *result, gpointer data)
+{
+  g_autofree char *text = gdk_clipboard_read_text_finish (GDK_CLIPBOARD (clipboard), result, NULL);
+
+  if (text)
+    gdk_web_js_copy (text);
+}
+
+void
+gdk_web_clipboard_changed (GdkClipboard *clipboard)
+{
+  if (!pasting && gdk_clipboard_is_local (clipboard))
+    gdk_clipboard_read_text_async (clipboard, NULL, copied, NULL);
+}
+
+EMSCRIPTEN_KEEPALIVE void
+gdk_web_paste (const char *text)
+{
+  pasting = TRUE;
+  gdk_clipboard_set_text (gdk_display_get_clipboard (GDK_DISPLAY (gdk_web_display)), text);
+  pasting = FALSE;
+}
+
+/* }}} */
 
 EMSCRIPTEN_KEEPALIVE void
 gdk_web_resize (int width, int height, double scale)

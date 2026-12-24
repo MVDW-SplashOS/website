@@ -12,6 +12,8 @@ void site_js_ready (void);
 /* the Store: store/src/lib.rs */
 GtkWidget *site_store_new (const char *service);
 void site_store_show (const char *place);
+/* the account: store/src/account.rs */
+GtkWidget *site_account_new (const char *service);
 
 static AdwApplication *app;
 static GtkBuilder *builder;
@@ -256,6 +258,9 @@ page_changed (AdwViewStack *stack)
   const char *name = adw_view_stack_get_visible_child_name (stack);
   g_autofree char *title = text ("titles", name);
 
+  if (g_str_equal (name, "account") && !adw_bin_get_child (ADW_BIN (GET ("account"))))
+    adw_bin_set_child (ADW_BIN (GET ("account")), site_account_new (service));
+
   if (!g_str_equal (name, "apps") || !*service)
     {
       say_page (name, title);
@@ -278,6 +283,8 @@ site_show (const char *name)
   g_auto(GStrv) parts = g_strsplit (name, "/", 2);
 
   if (!parts[0] || !adw_view_stack_get_child_by_name (stack, parts[0]))
+    return;
+  if (g_str_equal (parts[0], "account") && !*service)
     return;
   leading = TRUE;
   adw_view_stack_set_visible_child_name (stack, parts[0]);
@@ -330,7 +337,7 @@ static void
 activate (void)
 {
   g_autoptr(GBytes) ini = g_resources_lookup_data ("/com/splashos/Website/site.ini", 0, NULL);
-  static const char * const pages[] = { "home", "apps", "get" };
+  static const char * const pages[] = { "home", "apps", "get", "account" };
   GtkWidget *window;
 
   content = g_key_file_new ();
@@ -346,6 +353,7 @@ activate (void)
       g_autofree char *title = text ("titles", pages[i]);
       adw_view_stack_page_set_title (adw_view_stack_get_page (stack, adw_view_stack_get_child_by_name (stack, pages[i])), title);
     }
+  adw_view_stack_page_set_visible (adw_view_stack_get_page (ADW_VIEW_STACK (GET ("stack")), GTK_WIDGET (GET ("account"))), *service);
   fill ("name", "label", "site", "name");
   fill ("summary", "label", "site", "summary");
   fill ("get-button", "label", "home", "get-button");
@@ -396,6 +404,9 @@ main (int argc, char **argv)
   g_setenv ("GIO_USE_VFS", "local", TRUE);
   g_setenv ("DBUS_SESSION_BUS_ADDRESS", "disabled:", TRUE);
   g_setenv ("DBUS_SYSTEM_BUS_ADDRESS", "disabled:", TRUE);
+
+  /* Looked up by name in AdwEntryRow, which only finds what has been used */
+  g_type_ensure (G_TYPE_SIGNAL_GROUP);
 
   /* No compositor blurs what is behind a window here: solid surfaces */
   GSettings *desktop = g_settings_new ("com.splashos.desktop");

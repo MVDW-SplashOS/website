@@ -6,5 +6,12 @@ addToLibrary({
   site_js_page: (name, title) => Module.site.page(UTF8ToString(name), UTF8ToString(title)),
   site_js_image__deps: ['$UTF8ToString'],
   site_js_image: (id, file) => Module.site.image(id, UTF8ToString(file)),
+  // the account of this tab: gone when it is closed
+  site_js_keep__deps: ['$UTF8ToString'],
+  site_js_keep: (text) => Module.site.keep(UTF8ToString(text)),
+  site_js_kept__deps: ['$stringToNewUTF8'],
+  site_js_kept: () => stringToNewUTF8(Module.site.kept()),
+  site_js_browser__deps: ['$stringToNewUTF8'],
+  site_js_browser: () => stringToNewUTF8(Module.site.browser()),
   site_js_ready: () => Module.site.ready(),
 });

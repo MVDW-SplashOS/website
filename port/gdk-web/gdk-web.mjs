@@ -60,6 +60,7 @@ export class Gdk {
     s.fit();
     (s.context ??= s.canvas.getContext('2d')).putImageData(image, 0, 0);
   }
+  copy(text) { navigator.clipboard?.writeText(text).catch(() => {}); }   // not without a click or key
   cursor(name) { this.root.style.cursor = name; }
   setting(name) { return name === 'reduced-motion' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0; }
   requestFrame() {
@@ -122,6 +123,15 @@ export class Gdk {
     root.addEventListener('wheel', e => this.scroll(e), { passive: false });
     root.addEventListener('keydown', e => this.key(1, e));
     root.addEventListener('keyup', e => this.key(0, e));
+    // Ctrl+V is left to the browser, which gives the text only then
+    document.addEventListener('paste', e => {
+      e.preventDefault();
+      const p = m.stringToNewUTF8(e.clipboardData.getData('text/plain'));
+      m._gdk_web_paste(p);
+      m._free(p);
+      for (const press of [1, 0]) this.send(press, 'v', false, CONTROL, performance.now());
+      this.wake();
+    });
     root.addEventListener('blur', () => {   // releases are not seen elsewhere
       for (const [code, key] of this.held) { this.send(0, key, false, 0, performance.now()); this.held.delete(code); }
     });
@@ -167,7 +177,9 @@ export class Gdk {
     if (/^F\d+$/.test(e.key) && e.key !== 'F10') return;
     if (command && !/^([acvxzyACVXZY]|Arrow\w+|Home|End|Backspace|Delete|Enter|Control|Meta)$/.test(e.key)) return;
     if (e.altKey && /^Arrow/.test(e.key)) return;
-    const key = press ? e.key : this.held.get(e.code) ?? e.key;
+    if (command && /^v$/i.test(e.key) || e.shiftKey && e.key === 'Insert') return;     // see paste
+    let key = press ? e.key : this.held.get(e.code) ?? e.key;
+    if (press && command && !e.shiftKey && key.length === 1) key = key.toLowerCase();  // Caps Lock is not for shortcuts
     if (press) this.held.set(e.code, key); else this.held.delete(e.code);
     if (this.send(press, key, e.location === 3, this.state(e), time32(e.timeStamp))) e.preventDefault();
     this.wake();
