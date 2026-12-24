@@ -10,7 +10,11 @@ one() {
   name=$1 ver=$2 url=$3 sum=$4 file=$work/dl/${3##*/} dir=$work/src/$1
   stamp=$({ cat "$root/port/patches/$name/"*.patch 2>/dev/null || true; echo "$ver"; } | sha256sum | cut -c1-16)
   [ "$(cat "$dir/.stamp" 2>/dev/null || true)" = "$stamp" ] && exit 0
-  [ -s "$file" ] || { curl -fsSL --retry 4 -o "$file.part" "$url"; mv "$file.part" "$file"; }
+  if [ ! -s "$file" ]; then
+    get() { curl -fsSL --connect-timeout 15 --retry "$1" -o "$file.part" "$2"; }
+    if [ -n "${5:-}" ]; then get 1 "$url" || get 4 "$5"; else get 4 "$url"; fi
+    mv "$file.part" "$file"
+  fi
   got=$(sha256sum "$file" | cut -d' ' -f1)
   if [ "$sum" = - ]; then echo "$name: no checksum in versions, got $got" >&2
   elif [ "$sum" != "$got" ]; then echo "$name: wrong checksum $got" >&2; rm "$file"; exit 1; fi

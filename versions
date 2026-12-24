@@ -1,4 +1,5 @@
-# name version url sha256   (the library versions follow the SplashOS image)
+# name version url sha256 [another url, for when the first does not answer]
+# (the library versions follow the SplashOS image)
 zlib 1.3.1 https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.xz 38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32
 expat 2.6.4 https://github.com/libexpat/libexpat/releases/download/R_2_6_4/expat-2.6.4.tar.xz a695629dae047055b37d50a0ff4776d1d45d0a4c842cf4ccee158441f55ff7ee
 libpng 1.6.47 https://downloads.sourceforge.net/libpng/libpng-1.6.47.tar.xz b213cb381fbb1175327bd708a77aab708a05adde7b471bc267bd15ac99893631
@@ -7,8 +8,8 @@ freetype 2.13.3 https://downloads.sourceforge.net/freetype/freetype-2.13.3.tar.x
 harfbuzz 10.4.0 https://github.com/harfbuzz/harfbuzz/releases/download/10.4.0/harfbuzz-10.4.0.tar.xz 480b6d25014169300669aa1fc39fb356c142d5028324ea52b3a27648b9beaad8
 fribidi 1.0.16 https://github.com/fribidi/fribidi/releases/download/v1.0.16/fribidi-1.0.16.tar.xz 1b1cde5b235d40479e91be2f0e88a309e3214c8ab470ec8a2744d82a5a9ea05c
 fontconfig 2.15.0 https://www.freedesktop.org/software/fontconfig/release/fontconfig-2.15.0.tar.xz 63a0658d0e06e0fa886106452b58ef04f21f58202ea02a94c39de0d3335d7c0e
-pixman 0.44.2 https://www.cairographics.org/releases/pixman-0.44.2.tar.gz 6349061ce1a338ab6952b92194d1b0377472244208d47ff25bef86fc71973466
-cairo 1.18.4 https://www.cairographics.org/releases/cairo-1.18.4.tar.xz 445ed8208a6e4823de1226a74ca319d3600e83f6369f99b14265006599c32ccb
+pixman 0.44.2 https://www.cairographics.org/releases/pixman-0.44.2.tar.gz 6349061ce1a338ab6952b92194d1b0377472244208d47ff25bef86fc71973466 https://www.x.org/releases/individual/lib/pixman-0.44.2.tar.gz
+cairo 1.18.4 https://www.cairographics.org/releases/cairo-1.18.4.tar.xz 445ed8208a6e4823de1226a74ca319d3600e83f6369f99b14265006599c32ccb https://distfiles.macports.org/cairo/cairo-1.18.4.tar.xz
 glib 2.84.4 https://download.gnome.org/sources/glib/2.84/glib-2.84.4.tar.xz 8a9ea10943c36fc117e253f80c91e477b673525ae45762942858aef57631bb90
 libepoxy 1.5.10 https://github.com/anholt/libepoxy/archive/refs/tags/1.5.10.tar.gz a7ced37f4102b745ac86d6a70a9da399cc139ff168ba6b8002b4d8d43c900c15
 graphene 1.10.8 https://download.gnome.org/sources/graphene/1.10/graphene-1.10.8.tar.xz a37bb0e78a419dcbeaa9c7027bcff52f5ec2367c25ec859da31dfde2928f279a
